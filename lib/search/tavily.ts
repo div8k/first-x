@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { AppError } from "@/lib/errors";
 import type { DB } from "@/lib/db/index";
 import { countUsageToday, getCache, getSettings, recordUsage, setCache } from "@/lib/db/queries";
+import { envKey } from "@/lib/mode";
 import { createId } from "@/lib/utils";
 
 export type SearchHit = {
@@ -34,12 +35,9 @@ export async function tavilySearch(db: DB, query: string, entityId?: string | nu
 }
 
 async function fetchSearch(db: DB, query: string, cacheKey: string, entityId?: string | null) {
-  const apiKey = process.env.TAVILY_API_KEY;
+  const apiKey = envKey("TAVILY_API_KEY");
   if (!apiKey) {
-    throw new AppError(
-      "TAVILY_API_KEY is missing. Live search was not run, and sample research was not substituted.",
-      "CONFIG",
-    );
+    throw new AppError("TAVILY_API_KEY is missing. Add it to .env.local and restart the dev server.", "CONFIG");
   }
   const settings = getSettings(db);
   if (countUsageToday(db) >= settings.requestCap) {
@@ -89,6 +87,9 @@ async function fetchSearch(db: DB, query: string, cacheKey: string, entityId?: s
       "Tavily rate-limited this search. Wait a moment and retry. First X will not keep retrying.",
       "RATE_LIMIT",
     );
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new AppError("Tavily rejected this API key. Create a new key, put it in .env.local, and restart the dev server.", "CONFIG");
   }
   if (!response.ok) {
     throw new AppError(`Tavily returned ${response.status}. Check the API key and try again.`, "PROVIDER");

@@ -6,24 +6,24 @@ First X is a local sales-development workspace. The agent researches one account
 
 ## Install
 
-Clone the repo, then start the app. Demo mode needs no API keys.
-
 ```bash
 git clone https://github.com/div8k/first-x.git
 cd first-x
+cp .env.example .env.local
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The SQLite database is created at `data/firstx.sqlite` on first launch.
+Open [http://localhost:3000](http://localhost:3000). Add your own Groq and Tavily keys to `.env.local`, then stop the app and run `npm run dev` again. The server only reads keys at startup. That file stays on your machine and is not committed. In Settings, **Check keys** asks each provider whether the key is accepted.
 
-To use live research, copy the example env file and add your own Groq and Tavily keys there. Keep that file on your machine. Do not commit it.
+Then:
 
-```bash
-cp .env.example .env.local
-```
+1. Open **My Product**, describe what you sell, and confirm the strategy.
+2. Open **New Research** and enter one real company.
+3. Approve one person, then the public interests you trust.
+4. Generate a concept and a note. You send it yourself.
 
-`.env.local` is gitignored. The repository only includes `.env.example`, with the key fields left empty.
+The SQLite database is created at `data/firstx.sqlite` on first launch. There is no sample company and no sample person.
 
 ## Environment
 
@@ -31,26 +31,16 @@ cp .env.example .env.local
 GROQ_API_KEY=
 TAVILY_API_KEY=
 GROQ_MODEL=llama-3.3-70b-versatile
-DEMO_MODE=true
 ```
 
-`DEMO_MODE=false` starts in Live mode. Live mode never fills missing research with the sample story. If a key is missing, the action stops and tells you.
+If a key is missing, the action stops. The app does not fill the gap with invented research.
 
 | Mode | What it uses |
 | --- | --- |
-| Live | Groq and Tavily. Facts need a retrieved source. Unknown stays Unknown. |
+| Live | Groq and Tavily. Facts need a retrieved source. Unknown stays unknown. |
 | Assisted | Groq plus notes you paste. No web search. |
-| Demo | The fictional RelayOps / Northline Logistics sample. Works with no keys and no network. |
 
-The mode is shown at the bottom of the sidebar. Switch it in Settings.
-
-## Demo
-
-Click **Try a sample account** on New Research, or choose Demo in Settings and reset the demo there.
-
-The sample is Michael Chen at Northline Logistics. Interests start unapproved. Formula 1 is a single repost and is not used for gifts. Rejected interests are excluded from the next concept set. The budget slider removes anything above it.
-
-Reset the sample from Settings → **Reset the demo**. **Delete all local data** clears the database tables.
+With both keys the workspace starts in Live. With only a Groq key it starts in Assisted. The mode is shown at the bottom of the sidebar. Switch it in Settings. **Delete all local data** clears the research tables.
 
 ## Groq
 
@@ -96,12 +86,10 @@ A full live pass is about one product search, one account search, up to three le
 
 ## Known limitations
 
-- Live provider calls were exercised only if keys were present when the app was last verified. Demo mode is fully local.
-- Concept previews are original SVG drawings, labeled as concept previews. They are not product photographs and do not use team logos.
+- Concept previews are original SVG drawings. They are not product photographs and do not use team logos.
 - The app does not send email, buy gifts, or look up home addresses.
 - There is no login. The database is a file on this computer.
 - Assisted mode cannot discover accounts from the web. Paste what you know, or switch to Live.
-- Demo interest research exists only for Michael Chen. Other sample people can be added by hand. The app will not invent a biography for them.
 
 ## License
 

@@ -37,7 +37,7 @@ export function getSettings(db: DB): Settings {
   if (!row) throw new Error("Settings were not initialized.");
   return {
     id: row.id,
-    mode: row.mode as Settings["mode"],
+    mode: row.mode === "assisted" ? "assisted" : "live",
     groqModel: row.groqModel,
     requestCap: row.requestCap,
     currency: row.currency,

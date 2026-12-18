@@ -3,16 +3,18 @@ import Groq from "groq-sdk";
 import type { DB } from "@/lib/db/index";
 import { countUsageToday, getSettings, recordUsage } from "@/lib/db/queries";
 import { AppError } from "@/lib/errors";
+import { envKey } from "@/lib/mode";
 
 function client() {
-  const apiKey = process.env.GROQ_API_KEY;
+  const apiKey = envKey("GROQ_API_KEY");
   if (!apiKey) {
-    throw new AppError(
-      "GROQ_API_KEY is missing. Add it to .env.local. Sample research was not substituted.",
-      "CONFIG",
-    );
+    throw new AppError("GROQ_API_KEY is missing. Add it to .env.local and restart the dev server.", "CONFIG");
   }
   return new Groq({ apiKey });
+}
+
+function publicError(message: string) {
+  return message.replace(/gsk_[A-Za-z0-9]+/g, "a Groq key").replace(/tvly-[A-Za-z0-9-]+/g, "a Tavily key");
 }
 
 function extractJson(text: string) {
@@ -35,7 +37,7 @@ export async function completeJson<T>(db: DB, input: {
       "RATE_LIMIT",
     );
   }
-  const model = settings.groqModel || process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+  const model = settings.groqModel || envKey("GROQ_MODEL") || "llama-3.3-70b-versatile";
   const groq = client();
 
   const ask = async (user: string) => {
@@ -55,9 +57,12 @@ export async function completeJson<T>(db: DB, input: {
       recordUsage(db, { provider: "groq", operation: input.operation, success: true, statusCode: 200 });
       return completion.choices[0]?.message?.content ?? "";
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Groq request failed";
-      const status = /429/.test(message) ? 429 : /model/i.test(message) ? 404 : 500;
+      const message = publicError(error instanceof Error ? error.message : "Groq request failed");
+      const status = /429/.test(message) ? 429 : /401|invalid api key|invalid_api_key/i.test(message) ? 401 : /model/i.test(message) ? 404 : 500;
       recordUsage(db, { provider: "groq", operation: input.operation, success: false, statusCode: status });
+      if (status === 401) {
+        throw new AppError("Groq rejected this API key. Create a new key, put it in .env.local, and restart the dev server.", "CONFIG");
+      }
       if (status === 429) {
         throw new AppError("Groq rate-limited this request. Wait a moment and retry. It will not retry forever.", "RATE_LIMIT");
       }

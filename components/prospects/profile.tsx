@@ -61,7 +61,6 @@ export function ProspectProfile({
               <Badge tone="accent">Buyer fit {prospect.buyerFit.total}/100</Badge>
               <Badge tone={tone}>{prospect.researchStatus.replaceAll("_", " ")}</Badge>
               <Badge>{sources.length} sources</Badge>
-              {prospect.isDemo ? <Badge tone="warning">Simulated sample</Badge> : null}
               {prospect.identityStatus === "uncertain" ? <Badge tone="danger">Uncertain identity</Badge> : null}
             </div>
           </div>

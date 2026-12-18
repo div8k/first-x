@@ -32,7 +32,6 @@ async function Loader({ params }: { params: Promise<{ id: string }> }) {
       <h1 className="mt-2 font-serif text-4xl">{bundle.prospect.name}</h1>
       <p className="text-muted">{bundle.prospect.title} · {bundle.account?.name} · {bundle.prospect.location}</p>
       <p className="mt-2 text-sm">{approval?.status === "approved" ? "Approved for human execution." : "Draft — not yet approved."} Nothing in this brief has been sent or purchased.</p>
-      {bundle.prospect.isDemo ? <p className="mt-2 text-sm">Simulated sample. Do not treat these sources as live research.</p> : null}
       <h2 className="mt-8 text-sm font-medium">Why this conversation</h2>
       <p className="mt-2 text-sm">{bundle.prospect.whyThisPerson}</p>
       <h2 className="mt-6 text-sm font-medium">Approved interests</h2>

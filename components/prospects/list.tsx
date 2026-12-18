@@ -35,7 +35,7 @@ export function ProspectList({ prospects, accounts }: { prospects: Prospect[]; a
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" aria-label="Search prospects" className="max-w-xs" />
         <Button variant="secondary" onClick={() => setArchived((value) => !value)}>{archived ? "Showing archived" : "Show archived"}</Button>
       </div>
-      {rows.length === 0 ? <p className="mt-8 text-sm text-muted">No prospects match. Research an account or load the sample.</p> : (
+      {rows.length === 0 ? <p className="mt-8 text-sm text-muted">No prospects match. Research an account to add one.</p> : (
         <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-card">
           {rows.map(({ prospect, company }) => (
             <li key={prospect.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">

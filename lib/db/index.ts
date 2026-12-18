@@ -1,9 +1,9 @@
 import fs from "fs";
 import path from "path";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "@/lib/db/schema";
-import { seedDemoIfEmpty } from "@/lib/db/seed";
 import { readInitialMode } from "@/lib/mode";
 import { nowIso } from "@/lib/utils";
 
@@ -248,7 +248,32 @@ export function openDatabase(filename: string) {
   return db;
 }
 
+export function purgeSamples(db: DB) {
+  const sqlite = (db as unknown as { $client: { exec: (sql: string) => void } }).$client;
+  sqlite.exec(`
+    DELETE FROM vendor_options WHERE concept_id IN (SELECT id FROM gift_concepts WHERE is_demo = 1);
+    DELETE FROM gift_concepts WHERE is_demo = 1;
+    DELETE FROM interest_evidence WHERE interest_id IN (SELECT id FROM interests WHERE is_demo = 1);
+    DELETE FROM interests WHERE is_demo = 1;
+    DELETE FROM outreach_drafts WHERE prospect_id IN (SELECT id FROM prospects WHERE is_demo = 1);
+    DELETE FROM approvals WHERE prospect_id IN (SELECT id FROM prospects WHERE is_demo = 1);
+    DELETE FROM research_sources WHERE is_simulated = 1
+      OR prospect_id IN (SELECT id FROM prospects WHERE is_demo = 1)
+      OR account_id IN (SELECT id FROM target_accounts WHERE is_demo = 1)
+      OR product_profile_id IN (SELECT id FROM product_profiles WHERE is_demo = 1);
+    DELETE FROM prospects WHERE is_demo = 1;
+    DELETE FROM target_accounts WHERE is_demo = 1;
+    DELETE FROM product_profiles WHERE is_demo = 1;
+    DELETE FROM activity_logs WHERE type = 'demo' OR message LIKE '%simulated%' OR message LIKE '%sample account%';
+  `);
+  const existing = db.select().from(schema.settings).all()[0];
+  if (existing?.mode === "demo") {
+    db.update(schema.settings).set({ mode: readInitialMode(), updatedAt: nowIso() }).where(eq(schema.settings.id, 1)).run();
+  }
+}
+
 export function ensureSettings(db: DB) {
+  purgeSamples(db);
   const existing = db.select().from(schema.settings).all()[0];
   if (existing) return;
   const mode = readInitialMode();
@@ -269,13 +294,16 @@ export function ensureSettings(db: DB) {
     .run();
 }
 
-const globalForDb = globalThis as unknown as { __firstx?: DB };
+const globalForDb = globalThis as unknown as { __firstx?: DB; __firstxPurged?: boolean };
 
 export function getDb() {
   if (!globalForDb.__firstx) {
     const filename = path.join(process.cwd(), "data", "firstx.sqlite");
     globalForDb.__firstx = openDatabase(filename);
-    if (readInitialMode() === "demo") seedDemoIfEmpty(globalForDb.__firstx);
+    globalForDb.__firstxPurged = true;
+  } else if (!globalForDb.__firstxPurged) {
+    purgeSamples(globalForDb.__firstx);
+    globalForDb.__firstxPurged = true;
   }
   return globalForDb.__firstx;
 }

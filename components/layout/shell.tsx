@@ -46,9 +46,7 @@ const crumbs: Record<string, string[]> = {
 };
 
 function modeTone(mode: Mode) {
-  if (mode === "live") return "accent" as const;
-  if (mode === "assisted") return "warning" as const;
-  return "warning" as const;
+  return mode === "assisted" ? "warning" as const : "accent" as const;
 }
 
 export function Shell({
@@ -159,14 +157,14 @@ function Sidebar({
         </div>
         <div className="mt-3 flex items-center justify-between">
           <Badge tone={modeTone(settings.mode)} data-testid="mode-indicator">
-            {settings.mode === "demo" ? "Demo" : settings.mode === "assisted" ? "Assisted" : "Live"}
+            {settings.mode === "assisted" ? "Assisted" : "Live"}
           </Badge>
           <span className="text-[11px] text-muted">{usage}/{settings.requestCap} calls</span>
         </div>
         <p className="mt-2 text-xs leading-5 text-muted" data-testid="api-status">
-          Groq {status.groq ? "connected" : "not configured"}
+          Groq {status.groq ? "key found" : "not set"}
           <br />
-          Tavily {status.tavily ? "connected" : "not configured"}
+          Tavily {status.tavily ? "key found" : "not set"}
         </p>
       </div>
     </div>

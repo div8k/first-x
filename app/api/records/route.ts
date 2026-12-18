@@ -1,5 +1,4 @@
 import { getDb } from "@/lib/db/index";
-import { loadSample, resetDemo } from "@/lib/db/seed";
 import {
   deleteProfile,
   deleteProspect,
@@ -22,10 +21,11 @@ import {
   wipeAll,
 } from "@/lib/db/queries";
 import { AppError } from "@/lib/errors";
+import { checkProviderKeys } from "@/lib/mode";
 import { heuristicBuyerFit } from "@/lib/scoring/buyer-fit";
 import { createId } from "@/lib/utils";
 import { missingChecks } from "@/lib/workflow/gates";
-import type { ApprovalChecks, GiftingPolicy, Mode, OutreachFormat, OutreachTone, PipelineStage, PreviewConfig } from "@/types/domain";
+import type { ApprovalChecks, GiftingPolicy, OutreachFormat, OutreachTone, PipelineStage, PreviewConfig } from "@/types/domain";
 
 export async function POST(request: Request) {
   try {
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
     if (action === "save-settings") {
       const settings = updateSettings(db, {
-        mode: (str(body, "mode") || undefined) as Mode | undefined,
+        mode: str(body, "mode") === "assisted" ? "assisted" : str(body, "mode") === "live" ? "live" : undefined,
         groqModel: str(body, "groqModel") || undefined,
         requestCap: typeof body.requestCap === "number" ? body.requestCap : undefined,
         currency: str(body, "currency") || undefined,
@@ -48,13 +48,12 @@ export async function POST(request: Request) {
       return json({ ok: true, settings });
     }
 
-    if (action === "load-demo") {
-      loadSample(db);
-      return json({ ok: true });
+    if (action === "check-keys") {
+      const providers = await checkProviderKeys();
+      return json({ ok: true, providers });
     }
-    if (action === "reset-demo") {
-      resetDemo(db);
-      return json({ ok: true });
+    if (action === "load-demo" || action === "reset-demo") {
+      throw new AppError("This workspace does not include sample companies or people.", "VALIDATION", false);
     }
     if (action === "wipe") {
       wipeAll(db);

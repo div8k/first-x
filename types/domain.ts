@@ -1,4 +1,4 @@
-export const MODES = ["live", "assisted", "demo"] as const;
+export const MODES = ["live", "assisted"] as const;
 export type Mode = (typeof MODES)[number];
 
 export const PIPELINE = [

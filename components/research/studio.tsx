@@ -40,17 +40,6 @@ export function ResearchStudio({
   const uncertain = people.filter((person) => person.identityStatus === "uncertain");
   const selected = people.find((person) => person.id === openId) ?? null;
 
-  async function sample() {
-    try {
-      await mutate("load-demo");
-      toast.success("Sample account loaded. Mode is now Demo.");
-      router.push("/prospects/demo-prospect-michael");
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load the sample");
-    }
-  }
-
   return (
     <div className="mx-auto max-w-6xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -58,12 +47,11 @@ export function ResearchStudio({
           <h1 className="font-serif text-4xl tracking-tight">Who do you want your first conversation with?</h1>
           <p className="mt-2 max-w-2xl text-muted">Start with one company. Decision-makers are ranked for the problem you sell, not by who has the largest title.</p>
         </div>
-        <Button variant="secondary" data-testid="sample-account" onClick={sample}>Try a sample account</Button>
       </div>
       {!profile || profile.status !== "approved" ? (
         <p className="mt-4 rounded-[12px] border border-line bg-card px-4 py-3 text-sm">Confirm a sales strategy in <Link className="text-accent" href="/product">My Product</Link> before you rely on buyer fit. You can still research an account.</p>
       ) : null}
-      <p className="mt-4 text-sm text-muted">{mode === "demo" ? "Demo mode uses the Northline Logistics sample and labels every source as simulated." : mode === "assisted" ? "Assisted mode will not search the web. Paste what you already know." : "Live mode uses Tavily and Groq. Missing facts stay Unknown."}</p>
+      <p className="mt-4 text-sm text-muted">{mode === "assisted" ? "Assisted mode will not search the web. Paste what you already know." : "Live mode uses Tavily and Groq. Missing facts stay unknown."}</p>
 
       <div className="mt-6 flex gap-2">
         <Button variant={method === "specific" ? "primary" : "secondary"} onClick={() => setMethod("specific")}>Specific account</Button>
@@ -87,7 +75,7 @@ export function ResearchStudio({
         >
           <div>
             <Label htmlFor="name">Target company name</Label>
-            <Input id="name" name="name" placeholder="Northline Logistics" />
+            <Input id="name" name="name" placeholder="Company name" />
           </div>
           <div>
             <Label htmlFor="website">Company website</Label>

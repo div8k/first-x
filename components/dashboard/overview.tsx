@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PipelineChart } from "@/components/dashboard/chart";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { mutate } from "@/components/research/use-run";
 import { PIPELINE, type PipelineStage, type Prospect } from "@/types/domain";
@@ -21,7 +20,6 @@ export function Overview({
   stages,
   activity,
   prospects,
-  mode,
 }: {
   researched: number;
   pendingApprovals: number;
@@ -33,26 +31,11 @@ export function Overview({
   stages: Record<string, number>;
   activity: Array<{ id: string; message: string; createdAt: string }>;
   prospects: Prospect[];
-  mode: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const chart = PIPELINE.map((stage) => ({ label: stage.label, count: stages[stage.id] ?? 0 }));
   const next = suggest(prospects);
-
-  async function loadSample() {
-    setBusy("sample");
-    try {
-      await mutate("load-demo");
-      toast.success("Sample account ready");
-      router.push("/prospects/demo-prospect-michael");
-      router.refresh();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load the sample");
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function setStage(id: string, stage: PipelineStage) {
     setBusy(id);
@@ -73,7 +56,7 @@ export function Overview({
         <div>
           <p className="text-sm text-muted">Overview</p>
           <h1 className="font-serif text-4xl tracking-tight">The work in front of you</h1>
-          <p className="mt-2 max-w-xl text-muted">One prospect at a time. Counts below come from records in this workspace{mode === "demo" ? ", including the simulated sample." : "."}</p>
+          <p className="mt-2 max-w-xl text-muted">One prospect at a time. Counts below come from records in this workspace.</p>
         </div>
         <Button asChild>
           <Link href="/research">Find my first conversation</Link>
@@ -83,10 +66,10 @@ export function Overview({
       {researched === 0 ? (
         <div className="mt-10 rounded-[14px] border border-dashed border-line bg-card px-8 py-16 text-center">
           <h2 className="font-serif text-3xl">No prospects yet</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted">Start with the company you sell, then choose one account. Sample data stays out of Live mode until you ask for it.</p>
+          <p className="mx-auto mt-2 max-w-md text-muted">Describe what you sell, then research one real company. People and interests only appear when a source supports them.</p>
           <div className="mt-6 flex justify-center gap-3">
-            <Button disabled={busy === "sample"} onClick={loadSample}>Try a sample account</Button>
-            <Button asChild variant="secondary"><Link href="/product">What are you selling?</Link></Button>
+            <Button asChild><Link href="/product">What are you selling?</Link></Button>
+            <Button asChild variant="secondary"><Link href="/research">Research an account</Link></Button>
           </div>
         </div>
       ) : (
@@ -123,7 +106,7 @@ export function Overview({
                   <tr key={prospect.id} className="border-t border-line">
                     <td className="px-4 py-3">
                       <Link href={`/prospects/${prospect.id}`} className="font-medium hover:text-accent">{prospect.name}</Link>
-                      <p className="text-xs text-muted">{prospect.title}{prospect.isDemo ? " · Simulated" : ""}</p>
+                      <p className="text-xs text-muted">{prospect.title}</p>
                     </td>
                     <td className="px-4 py-3">
                       <select
@@ -159,7 +142,6 @@ export function Overview({
             ))}
           </ul>
         )}
-        {mode === "demo" ? <Badge tone="warning" className="mt-4">Demo mode is showing simulated records</Badge> : null}
       </section>
     </div>
   );

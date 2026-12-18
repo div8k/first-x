@@ -34,14 +34,13 @@ export function SettingsForm({ settings, status }: { settings: Settings; status:
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="font-serif text-4xl tracking-tight">Settings</h1>
-      <p className="mt-2 text-sm text-muted">Keys stay on the server. This screen only shows whether they are present. Current model: {status.model}.</p>
+      <p className="mt-2 text-sm text-muted">Put keys in <span className="font-mono">.env.local</span>, then restart <span className="font-mono">npm run dev</span>. This screen never shows the key itself. Current model: {status.model}.</p>
       <div className="mt-6 grid gap-4">
         <div>
           <Label htmlFor="mode">Operating mode</Label>
           <Select id="mode" value={draft.mode} onChange={(event) => setDraft({ ...draft, mode: event.target.value as Settings["mode"] })}>
-            <option value="live">Live — Groq and Tavily. Never fills gaps with sample people.</option>
-            <option value="assisted">Assisted — Groq with notes you supply. No web search.</option>
-            <option value="demo">Demo — simulated Northline Logistics sample only.</option>
+            <option value="live">Live — Groq and Tavily search the public web.</option>
+            <option value="assisted">Assisted — Groq uses notes you supply. No web search.</option>
           </Select>
         </div>
         <div>
@@ -80,14 +79,35 @@ export function SettingsForm({ settings, status }: { settings: Settings; status:
             <option value="prohibited">Prohibited</option>
           </Select>
         </div>
-        <p className="text-sm text-muted">Groq {status.groq ? "is configured" : "is not configured"}. Tavily {status.tavily ? "is configured" : "is not configured"}.</p>
+        <p className="text-sm text-muted">Groq {status.groq ? "key found" : "not set"}. Tavily {status.tavily ? "key found" : "not set"}.</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={save}>Save settings</Button>
-          <Button variant="secondary" onClick={async () => { await mutate("save-settings", { simulateFailure: true }); toast.success("The next research call will fail once, on purpose."); }}>Simulate the next API failure</Button>
-          <Button variant="secondary" onClick={async () => { await mutate("reset-demo"); toast.success("Sample reset. Mode is Demo."); router.refresh(); }}>Reset the demo</Button>
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                const providers = (await mutate("check-keys")).providers;
+                if (!providers) return;
+                const message = `Groq ${labelKey(providers.groq)}. Tavily ${labelKey(providers.tavily)}.`;
+                if (providers.groq === "accepted" && providers.tavily === "accepted") toast.success(message);
+                else toast.error(message);
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Could not check the keys");
+              }
+            }}
+          >
+            Check keys
+          </Button>
           <Button variant="danger" onClick={async () => { await mutate("wipe"); toast.success("Local research deleted"); router.refresh(); }}>Delete all local data</Button>
         </div>
       </div>
     </div>
   );
+}
+
+function labelKey(status: string) {
+  if (status === "accepted") return "accepted the key";
+  if (status === "rejected") return "rejected the key";
+  if (status === "missing") return "has no key";
+  return "could not be reached";
 }

@@ -29,7 +29,6 @@ async function OverviewLoader() {
       stages={data.stages}
       activity={data.activity}
       prospects={data.prospects}
-      mode={settings.mode}
     />
   );
 }

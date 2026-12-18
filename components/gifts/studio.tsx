@@ -114,7 +114,6 @@ export function GiftStudio({
       <p className="text-sm text-muted">{account?.name} · {prospect.name}</p>
       <h1 className="mt-1 font-serif text-4xl tracking-tight">What would make them remember you?</h1>
       <p className="mt-2 max-w-2xl text-muted">Concepts use only approved interests with medium or high confidence. Estimates are not merchant prices. Previews are original concept art.</p>
-      {defaults.mode === "demo" ? <Badge tone="warning" className="mt-3">Demo concepts are simulated</Badge> : null}
       {policy === "unknown" ? <p className="mt-3 text-sm text-warning">Gifting policy is unknown. Verify it before anything is purchased or sent.</p> : null}
       {policy === "prohibited" ? <p className="mt-3 text-sm">This policy allows only zero-cost gestures.</p> : null}
 

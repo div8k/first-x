@@ -105,7 +105,7 @@ export function ProductStudio({ profiles, mode }: { profiles: ProductProfile[]; 
         </div>
       </aside>
       <div>
-        <p className="text-sm text-muted">{mode === "demo" ? "Demo mode will only load the RelayOps sample." : mode === "assisted" ? "Assisted mode uses what you type and does not search the web." : "Live mode searches the public web, then asks you to correct the result."}</p>
+        <p className="text-sm text-muted">{mode === "assisted" ? "Assisted mode uses what you type and does not search the web." : "Live mode searches the public web, then asks you to correct the result."}</p>
         <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={form.handleSubmit(analyze)}>
           <Field name="companyName" label="Company name" form={form} />
           <Field name="website" label="Company website" form={form} />
@@ -156,7 +156,7 @@ export function ProductStudio({ profiles, mode }: { profiles: ProductProfile[]; 
             <Button onClick={() => save("approve-product")}>Confirm my sales strategy</Button>
           </section>
         ) : (
-          <p className="mt-8 text-sm text-muted">Analyze the business, or enter RelayOps in demo mode. Every assumption stays editable before you confirm it.</p>
+          <p className="mt-8 text-sm text-muted">Analyze the business. Every line stays editable before you confirm it.</p>
         )}
       </div>
     </div>

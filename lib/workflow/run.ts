@@ -31,19 +31,9 @@ import {
   saveProspect,
   clearProspectResearch,
 } from "@/lib/db/queries";
-import { buildGiftConcepts } from "@/lib/demo/gifts";
-import {
-  ambiguousPerson,
-  DEMO_MICHAEL_ID,
-  demoInterests,
-  demoPeople,
-  demoSources,
-  isNorthlineInput,
-  isRelayInput,
-  relayIntelligence,
-} from "@/lib/demo/fixtures";
-import { GIFT_TEMPLATES } from "@/lib/demo/templates";
+import { buildGiftConcepts } from "@/lib/gifts/concepts";
 import { AppError } from "@/lib/errors";
+import { envKey } from "@/lib/mode";
 import { renderOutreach } from "@/lib/outreach/render";
 import { assessAppropriateness, passesHardRules } from "@/lib/scoring/appropriateness";
 import { scoreThoughtfulness } from "@/lib/scoring/thoughtfulness";
@@ -120,19 +110,6 @@ async function analyzeProduct(db: DB, body: Record<string, unknown>, send: Send,
   };
   if (!input.companyName && !input.website) throw new AppError("Enter a company name or website.", "VALIDATION");
 
-  if (settings.mode === "demo") {
-    send({ type: "step", id: "sample", label: "Loading the simulated RelayOps profile", status: "active" });
-    stop(isCancelled);
-    if (!isRelayInput(input) && input.companyName) {
-      throw new AppError("Demo mode only includes RelayOps. It will not invent another company. Switch to Live mode to analyze a real website.", "EMPTY");
-    }
-    const saved = persistProfile(db, input, relayIntelligence, true);
-    rememberSource(db, saved.id, demoSources[0], true);
-    send({ type: "step", id: "sample", label: "Loaded simulated product intelligence", status: "complete", detail: "Marked simulated", sourceCount: 1 });
-    logActivity(db, { type: "product", message: "Loaded the simulated RelayOps product profile.", entityType: "product", entityId: saved.id });
-    return;
-  }
-
   const sources: SearchHit[] = [];
   const supplied = [input.description, input.additionalContext].filter(Boolean).join("\n");
   if (supplied) {
@@ -140,8 +117,8 @@ async function analyzeProduct(db: DB, body: Record<string, unknown>, send: Send,
   }
 
   if (settings.mode === "live") {
-    if (!process.env.TAVILY_API_KEY) {
-      throw new AppError("TAVILY_API_KEY is missing. Live research was not replaced with sample data.", "CONFIG");
+    if (!envKey("TAVILY_API_KEY")) {
+      throw new AppError("TAVILY_API_KEY is missing. Add it to .env.local before searching.", "CONFIG");
     }
     send({ type: "step", id: "search", label: "Searching public information about the business", status: "active" });
     stop(isCancelled);
@@ -189,9 +166,9 @@ function persistProfile(db: DB, input: {
 }, intelligence: ProductProfile["intelligence"], isDemo: boolean) {
   return saveProfile(db, {
     id: input.id,
-    companyName: input.companyName || "RelayOps",
-    website: input.website || "https://relayops.example",
-    productName: input.productName || input.companyName || "RelayOps",
+    companyName: input.companyName || labelFromWebsite(input.website) || "Untitled company",
+    website: input.website,
+    productName: input.productName || input.companyName || labelFromWebsite(input.website) || "Product",
     description: input.description,
     contractValue: input.contractValue || null,
     currency: input.currency,
@@ -206,20 +183,13 @@ function persistProfile(db: DB, input: {
   });
 }
 
-function rememberSource(db: DB, profileId: string, source: { id: string; title: string; url: string; excerpt: string; query: string }, simulated: boolean) {
-  addSource(db, {
-    id: `${source.id}-${profileId}`,
-    prospectId: null,
-    accountId: null,
-    productProfileId: profileId,
-    title: source.title,
-    url: source.url,
-    excerpt: source.excerpt,
-    publishedAt: null,
-    isSimulated: simulated,
-    query: source.query,
-    identityMatch: "not_applicable",
-  });
+function labelFromWebsite(website: string) {
+  if (!website) return "";
+  try {
+    return new URL(website.includes("://") ? website : `https://${website}`).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 async function researchAccount(db: DB, body: Record<string, unknown>, send: Send, isCancelled: () => boolean) {
@@ -232,22 +202,12 @@ async function researchAccount(db: DB, body: Record<string, unknown>, send: Send
   if (!name && !website) throw new AppError("Enter a company name or website.", "VALIDATION");
   const profile = getApprovedProfile(db);
 
-  if (settings.mode === "demo") {
-    send({ type: "step", id: "sample", label: "Checking the simulated account library", status: "active" });
-    if (!isNorthlineInput({ name, website })) {
-      throw new AppError("Demo mode will not invent a company. Load Northline Logistics or switch to Live mode.", "EMPTY");
-    }
-    saveKnownNorthline(db, profile?.id ?? null, context);
-    send({ type: "step", id: "sample", label: "Loaded simulated Northline Logistics", status: "complete", detail: "Simulated source", sourceCount: 1 });
-    return;
-  }
-
   const sources: SearchHit[] = [];
   if (context) {
     sources.push({ id: "user-input", title: "Information you provided", url: "", excerpt: context.slice(0, 1200), publishedAt: null, query: "user" });
   }
   if (settings.mode === "live") {
-    if (!process.env.TAVILY_API_KEY) throw new AppError("TAVILY_API_KEY is missing. No fictional account was created.", "CONFIG");
+    if (!envKey("TAVILY_API_KEY")) throw new AppError("TAVILY_API_KEY is missing. Add it to .env.local and restart the dev server.", "CONFIG");
     send({ type: "step", id: "search", label: "Searching public information about the account", status: "active" });
     stop(isCancelled);
     const hits = await tavilySearch(db, accountQuery({ name, website, location }));
@@ -297,40 +257,6 @@ async function researchAccount(db: DB, body: Record<string, unknown>, send: Send
   logActivity(db, { type: "account", message: `Researched ${name || website}.`, entityType: "account", entityId: id });
 }
 
-function saveKnownNorthline(db: DB, profileId: string | null, context: string) {
-  saveAccount(db, {
-    id: "demo-account-northline",
-    productProfileId: profileId,
-    name: "Northline Logistics",
-    website: "https://northline.example",
-    location: "Toronto, Canada",
-    industry: "Logistics",
-    headquarters: "Toronto, Canada",
-    estimatedSize: "350 employees",
-    description: "A fictional Toronto distribution company with three facilities. Every fact in this account is simulated.",
-    developments: ["Operating three distribution facilities."],
-    whyFit: "Three sites and manual reporting match the sample product. This is simulated.",
-    buyingTriggers: ["Multi-site fulfillment"],
-    context,
-    pipelineStage: "account_identified",
-    isDemo: true,
-  });
-  addSource(db, {
-    id: `src-northline-about-${Date.now()}`,
-    prospectId: null,
-    accountId: "demo-account-northline",
-    productProfileId: profileId,
-    title: "Northline Logistics company profile (simulated)",
-    url: "demo://northline/about",
-    excerpt: "Northline Logistics is a Toronto distribution company with 350 employees and three facilities.",
-    publishedAt: null,
-    isSimulated: true,
-    query: "demo sample",
-    identityMatch: "not_applicable",
-  });
-  logActivity(db, { type: "account", message: "Loaded simulated Northline Logistics.", entityType: "account", entityId: "demo-account-northline" });
-}
-
 async function discoverAccounts(db: DB, body: Record<string, unknown>, send: Send, isCancelled: () => boolean) {
   guard(db);
   const settings = getSettings(db);
@@ -339,16 +265,6 @@ async function discoverAccounts(db: DB, body: Record<string, unknown>, send: Sen
   const companySize = text(body, "companySize");
   const characteristics = text(body, "characteristics");
   const profile = getApprovedProfile(db);
-  if (settings.mode === "demo") {
-    send({ type: "step", id: "sample", label: "Demo mode does not invent companies", status: "active" });
-    const blob = `${industry} ${characteristics}`.toLowerCase();
-    if (blob && !/logist|distribut|warehouse|3pl|supply/.test(blob)) {
-      throw new AppError("No sample account matches that search. Demo mode will not invent companies.", "EMPTY");
-    }
-    saveKnownNorthline(db, profile?.id ?? null, characteristics);
-    send({ type: "step", id: "sample", label: "Showing the one simulated logistics account", status: "complete", sourceCount: 1 });
-    return;
-  }
   if (settings.mode !== "live") {
     throw new AppError("Account discovery needs Live mode and Tavily. Assisted mode does not search the web.", "VALIDATION");
   }
@@ -404,24 +320,13 @@ async function findPeople(db: DB, body: Record<string, unknown>, send: Send, isC
   const profile = account.productProfileId ? getProfile(db, account.productProfileId) : getApprovedProfile(db);
   const titles = profile?.intelligence?.decisionMakerTitles ?? [];
 
-  if (settings.mode === "demo") {
-    send({ type: "step", id: "sample", label: "Loading simulated decision-makers", status: "active" });
-    if (!account.isDemo && !isNorthlineInput(account)) {
-      throw new AppError("Demo mode has decision-makers only for Northline Logistics.", "EMPTY");
-    }
-    persistDemoPeople(db, account.id);
-    send({ type: "step", id: "sample", label: "Ranked the simulated leadership list", status: "complete", detail: "One similar name was held for review", sourceCount: 4 });
-    send({ type: "step", id: "wait", label: "Waiting for your approval", status: "pending" });
-    return;
-  }
-
   const notes = text(body, "notes");
   const sources: SearchHit[] = [];
   if (notes) {
     sources.push({ id: "user-input", title: "Notes you provided", url: "", excerpt: notes.slice(0, 1500), publishedAt: null, query: "user" });
   }
   if (settings.mode === "live") {
-    if (!process.env.TAVILY_API_KEY) throw new AppError("TAVILY_API_KEY is missing. No names were invented.", "CONFIG");
+    if (!envKey("TAVILY_API_KEY")) throw new AppError("TAVILY_API_KEY is missing. Add it to .env.local and restart the dev server.", "CONFIG");
     const queries = decisionMakerQueries(account.name, titles);
     send({ type: "step", id: "search", label: "Searching leadership information", status: "active" });
     let count = 0;
@@ -498,64 +403,6 @@ async function findPeople(db: DB, body: Record<string, unknown>, send: Send, isC
   logActivity(db, { type: "people", message: `Decision-maker research for ${account.name} found ${verified} verified people.`, entityType: "account", entityId: account.id });
 }
 
-function ensureDemoInterests(db: DB, prospectId: string) {
-  if (listInterests(db, prospectId).length > 0) return;
-  for (const interest of demoInterests) {
-    saveInterest(db, {
-      id: interest.id,
-      prospectId,
-      name: interest.name,
-      category: interest.category,
-      description: interest.description,
-      evidenceSummary: interest.evidenceSummary,
-      signalCount: interest.signalCount,
-      evidenceStrength: interest.confidence,
-      confidence: interest.confidence,
-      identityMatch: interest.identityMatch,
-      giftingSuitability: interest.suitability,
-      approvalStatus: "pending",
-      isDemo: true,
-      evidence: interest.sourceIds.map((sourceId, index) => ({
-        id: `${interest.id}-ev-${index}`,
-        sourceId,
-        excerpt: demoSources.find((source) => source.id === sourceId)?.excerpt ?? "",
-        independent: true,
-      })),
-    });
-  }
-}
-
-function persistDemoPeople(db: DB, accountId: string) {
-  for (const person of [...demoPeople, ambiguousPerson]) {
-    saveProspect(db, {
-      id: person.id,
-      accountId,
-      name: person.name,
-      title: person.title,
-      department: person.department,
-      seniority: person.seniority,
-      buyerRole: person.buyerRole,
-      location: person.location,
-      buyerFit: person.buyerFit,
-      evidenceConfidence: person.evidenceConfidence,
-      recommendedFirstContact: person.recommendedFirstContact,
-      whyThisPerson: person.whyThisPerson,
-      whyNow: person.whyNow,
-      purchasingRole: person.purchasingRole,
-      painPoints: person.painPoints,
-      uncertainties: person.uncertainties,
-      approvalStatus: person.id === "demo-prospect-michael" ? "approved" : "discovered",
-      researchStatus: person.id === "demo-prospect-michael" ? "complete" : "not_started",
-      identityStatus: person.identityStatus,
-      pipelineStage: person.id === "demo-prospect-michael" ? "interests_researched" : "decision_maker_identified",
-      archived: false,
-      actualSpend: null,
-      outcomeNote: "",
-      isDemo: true,
-    });
-  }
-}
-
 async function researchInterests(db: DB, body: Record<string, unknown>, send: Send, isCancelled: () => boolean) {
   guard(db);
   const settings = getSettings(db);
@@ -567,18 +414,6 @@ async function researchInterests(db: DB, body: Record<string, unknown>, send: Se
   const fresh = getProspect(db, prospect.id)!;
   assertProspectApproved(fresh);
   const account = getAccount(db, fresh.accountId);
-
-  if (settings.mode === "demo") {
-    send({ type: "step", id: "sample", label: "Loading simulated public interests", status: "active" });
-    if (fresh.id !== DEMO_MICHAEL_ID) {
-      throw new AppError("The sample only includes interest research for Michael Chen. Add interests manually for anyone else. No interests were invented.", "EMPTY");
-    }
-    ensureDemoInterests(db, fresh.id);
-    saveProspect(db, { ...getProspect(db, fresh.id)!, researchStatus: "complete", pipelineStage: "interests_researched" });
-    send({ type: "step", id: "sample", label: "Simulated interests are ready for approval", status: "complete", detail: "Formula 1 is a weak repost", sourceCount: 4 });
-    send({ type: "step", id: "wait", label: "Waiting for you to approve interests", status: "pending" });
-    return;
-  }
 
   const notes = text(body, "notes");
   const sources: SearchHit[] = listSources(db, { prospectId: fresh.id }).map((source) => ({
@@ -593,7 +428,7 @@ async function researchInterests(db: DB, body: Record<string, unknown>, send: Se
     sources.push({ id: createId("src"), title: "Public text you supplied", url: text(body, "sourceUrl"), excerpt: notes.slice(0, 1500), publishedAt: null, query: "user" });
   }
   if (settings.mode === "live") {
-    if (!process.env.TAVILY_API_KEY) throw new AppError("TAVILY_API_KEY is missing. No interests were invented.", "CONFIG");
+    if (!envKey("TAVILY_API_KEY")) throw new AppError("TAVILY_API_KEY is missing. Add it to .env.local and restart the dev server.", "CONFIG");
     send({ type: "step", id: "search", label: "Researching publicly shared interests", status: "active" });
     let count = 0;
     for (const query of interestQueries(fresh.name, account?.name ?? "")) {
@@ -679,7 +514,7 @@ async function generateGifts(db: DB, body: Record<string, unknown>, send: Send, 
   const physical = (text(body, "physical") || "either") as "physical" | "digital" | "either";
   const excluded = text(body, "excluded").split(",").map((item) => item.trim()).filter(Boolean);
   const engine = text(body, "engine");
-  const useLocal = settings.mode === "demo" || engine === "local";
+  const useLocal = engine === "local";
 
   send({ type: "step", id: "ideas", label: useLocal ? "Building concepts from local templates" : "Developing creative concepts", status: "active" });
   stop(isCancelled);
@@ -697,7 +532,7 @@ async function generateGifts(db: DB, body: Record<string, unknown>, send: Send, 
       policy,
       excluded,
       physical,
-      isDemo: settings.mode === "demo",
+      isDemo: false,
       idFor: (key) => createId(`gift-${key}`),
     });
     concepts = built.concepts;
@@ -836,7 +671,6 @@ function mapCreativeConcepts(input: {
       isDemo: input.isDemo,
     });
   }
-  void GIFT_TEMPLATES;
   return { concepts: concepts.slice(0, 6), removed };
 }
 
@@ -874,12 +708,23 @@ async function writeOutreach(db: DB, body: Record<string, unknown>, send: Send, 
   const interest = gift ? listInterests(db, prospect.id).find((item) => item.id === gift.interestId) : null;
   send({ type: "step", id: "write", label: "Writing outreach for you to edit", status: "active" });
   stop(isCancelled);
-  let variants: string[] = [];
-  if (settings.mode === "demo" || !process.env.GROQ_API_KEY) {
-    if (settings.mode !== "demo" && !process.env.GROQ_API_KEY) {
-      throw new AppError("GROQ_API_KEY is missing, so a live message was not generated. Switch to Demo mode or add the key.", "CONFIG");
-    }
-    variants = renderOutreach({
+  if (!envKey("GROQ_API_KEY")) {
+    throw new AppError("GROQ_API_KEY is missing, so a message was not generated. Add it to .env.local.", "CONFIG");
+  }
+  let variants = await runOutreachWriter(db, {
+    format,
+    tone,
+    name: prospect.name,
+    company: getAccount(db, prospect.accountId)?.name ?? "",
+    sender: settings.userName,
+    product: profile?.productName ?? "the product",
+    interest: interest?.name ?? "",
+    evidence: interest?.evidenceSummary ?? "",
+    gift: gift?.name ?? "",
+    giftFree,
+  });
+  if (variants.length < 3) {
+    const local = renderOutreach({
       format,
       tone,
       name: prospect.name,
@@ -891,34 +736,7 @@ async function writeOutreach(db: DB, body: Record<string, unknown>, send: Send, 
       gift: gift?.name ?? null,
       giftFree,
     }).variants;
-  } else {
-    variants = await runOutreachWriter(db, {
-      format,
-      tone,
-      name: prospect.name,
-      company: getAccount(db, prospect.accountId)?.name ?? "",
-      sender: settings.userName,
-      product: profile?.productName ?? "the product",
-      interest: interest?.name ?? "",
-      evidence: interest?.evidenceSummary ?? "",
-      gift: gift?.name ?? "",
-      giftFree,
-    });
-    if (variants.length < 3) {
-      const local = renderOutreach({
-        format,
-        tone,
-        name: prospect.name,
-        company: getAccount(db, prospect.accountId)?.name ?? "",
-        sender: settings.userName,
-        product: profile?.productName ?? "the product",
-        interest: interest?.name ?? null,
-        evidence: interest?.evidenceSummary ?? null,
-        gift: gift?.name ?? null,
-        giftFree,
-      }).variants;
-      variants = [...variants, ...local].slice(0, 3);
-    }
+    variants = [...variants, ...local].slice(0, 3);
   }
   const id = text(body, "draftId") || createId("draft");
   saveDraft(db, {
@@ -940,13 +758,12 @@ async function writeOutreach(db: DB, body: Record<string, unknown>, send: Send, 
 
 async function explainWeird(db: DB, body: Record<string, unknown>, send: Send, isCancelled: () => boolean) {
   guard(db);
-  const settings = getSettings(db);
   const gift = getGift(db, text(body, "conceptId"));
   if (!gift) throw new AppError("Choose a concept first.", "VALIDATION");
   send({ type: "step", id: "weird", label: "Considering how this could feel", status: "active" });
   stop(isCancelled);
   let explanation = gift.weirdExplanation;
-  if (settings.mode !== "demo" && process.env.GROQ_API_KEY) {
+  if (envKey("GROQ_API_KEY")) {
     explanation = await polishWeird(db, {
       verdict: gift.appropriateness,
       localExplanation: gift.weirdExplanation,

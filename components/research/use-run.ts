@@ -77,7 +77,12 @@ export async function mutate(action: string, payload: Record<string, unknown> = 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...payload }),
   });
-  const data = (await response.json()) as { ok: boolean; error?: { message: string }; id?: string };
+  const data = (await response.json()) as {
+    ok: boolean;
+    error?: { message: string };
+    id?: string;
+    providers?: { groq: string; tavily: string };
+  };
   if (!response.ok || !data.ok) throw new Error(data.error?.message || "Request failed");
   return data;
 }

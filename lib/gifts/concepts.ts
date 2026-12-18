@@ -1,7 +1,7 @@
 import { assessAppropriateness, passesHardRules } from "@/lib/scoring/appropriateness";
 import { scoreThoughtfulness } from "@/lib/scoring/thoughtfulness";
 import type { Confidence, GiftingPolicy, GiftConcept, PreviewConfig } from "@/types/domain";
-import { GIFT_TEMPLATES, templateMatches, type GiftSlot, type GiftTemplate } from "@/lib/demo/templates";
+import { GIFT_TEMPLATES, templateMatches, type GiftSlot, type GiftTemplate } from "@/lib/gifts/templates";
 
 export type GiftInterest = {
   id: string;
